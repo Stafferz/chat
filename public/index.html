@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Оранжевый чат</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/css/base.css">
@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/chat.css">
   <link rel="stylesheet" href="/css/modal.css">
   <link rel="stylesheet" href="/css/responsive.css">
+  <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body>
   <div id="login">
@@ -30,9 +31,9 @@
             <span>Чаты</span>
             <span id="current-user-nick"></span>
           </div>
-          <div style="display: flex; gap: 5px;">
+          <div class="sidebar-actions">
             <button id="notification-btn" title="Включить уведомления" style="display: none;">🔔</button>
-            <button id="create-group-btn">➕</button>
+            <button id="create-group-btn" title="Создать группу" aria-label="Создать группу">＋</button>
             <button id="change-nick-btn">Сменить ник</button>
           </div>
         </div>

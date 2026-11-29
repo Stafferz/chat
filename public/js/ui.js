@@ -253,7 +253,7 @@ export function replyToMsg(msg) {
   };
   dom.replyTextSpan.textContent = `Ответ ${msg.isOwn ? 'себе' : state.replyToMessage.fromName}: ${state.replyToMessage.text.substring(0, 30)}${state.replyToMessage.text.length > 30 ? '…' : ''}`;
   dom.replyPreview.style.display = 'flex';
-  setTimeout(() => dom.messageInput.focus(), 500);
+  if (document.activeElement !== dom.messageInput) dom.messageInput.focus({ preventScroll: true });
 }
 
 export function startEdit(messageId, currentText) {
@@ -283,8 +283,8 @@ export function displayMessage(msg, isGroup) {
 
   if (msg.isOwn) {
     const replyBtn = document.createElement('button');
-    replyBtn.className = 'own-reply-btn'; replyBtn.textContent = '↩️'; replyBtn.title = 'Ответить';
-    replyBtn.addEventListener('click', (e) => { e.stopPropagation(); replyToMsg(msg); setTimeout(() => dom.messageInput.focus(), 50); });
+    replyBtn.className = 'own-reply-btn'; replyBtn.textContent = '↩'; replyBtn.title = 'Ответить';
+    replyBtn.addEventListener('click', (e) => { e.stopPropagation(); replyToMsg(msg); });
     messageDiv.appendChild(replyBtn);
 
     const editDeleteDiv = document.createElement('div');
@@ -306,13 +306,15 @@ export function displayMessage(msg, isGroup) {
     messageDiv.appendChild(editDeleteDiv);
   } else {
     const replyBtn = document.createElement('button');
-    replyBtn.className = 'other-reply-btn'; replyBtn.textContent = '↩️'; replyBtn.title = 'Ответить';
-    replyBtn.addEventListener('click', (e) => { e.stopPropagation(); replyToMsg(msg); setTimeout(() => dom.messageInput.focus(), 50); });
+    replyBtn.className = 'other-reply-btn'; replyBtn.textContent = '↩'; replyBtn.title = 'Ответить';
+    replyBtn.addEventListener('click', (e) => { e.stopPropagation(); replyToMsg(msg); });
     messageDiv.appendChild(replyBtn);
   }
 
   if (msg.replyTo) {
-    const replyDiv = document.createElement('div');
+    const replyDiv = document.createElement('button');
+    replyDiv.type = 'button';
+    replyDiv.title = 'Перейти к исходному сообщению';
     replyDiv.className = 'reply-context';
     replyDiv.dataset.replyToId = msg.replyTo.id;
     const replyText = String(msg.replyTo.text || '...');

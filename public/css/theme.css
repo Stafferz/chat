@@ -1,0 +1,109 @@
+:root {
+  color-scheme: dark;
+  --canvas: #191613;
+  --panel: #26211d;
+  --surface: #352e28;
+  --line: #484039;
+  --ink: #fff5e9;
+  --muted: #c7b6a5;
+  --orange: #ffae64;
+  --apricot: #ffd4a6;
+}
+
+body {
+  color: var(--ink);
+  background: radial-gradient(ellipse at 25% 15%, #4b3022, var(--canvas) 68%);
+  accent-color: var(--orange);
+}
+#login, .modal-content {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 20px 70px #100b0870;
+}
+#login h2, .modal-content h3 { color: var(--apricot); letter-spacing: -.035em; }
+#login h2::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 34px;
+  margin: 0 auto 18px;
+  border-radius: 14px 14px 14px 3px;
+  background: radial-gradient(circle at 35% 50%, #60351b 2px, transparent 3px),
+              radial-gradient(circle at 65% 50%, #60351b 2px, transparent 3px), var(--orange);
+}
+#login input, .modal-content input:not([type="checkbox"]), #message-input {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  color: var(--ink);
+}
+#login input:focus, #message-input:focus, .modal-content input:focus { border-color: var(--orange); }
+#login button, #send-btn, .modal-buttons .create, #scroll-down-btn, .notification-badge {
+  background: var(--orange);
+  color: #352012;
+}
+.sidebar, #chat-header, .input-area { background: var(--panel); border-color: var(--line); }
+.sidebar-header {
+  display: grid;
+  gap: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.sidebar-header-left { font-size: 1.2rem; }
+#current-user-nick { background: var(--surface); color: var(--apricot); }
+.sidebar-actions { display: flex; align-items: center; gap: 6px; }
+#create-group-btn, #notification-btn, #change-nick-btn, #clear-chat-btn {
+  margin: 0;
+  background: var(--surface);
+  color: var(--apricot);
+  border: 1px solid var(--line);
+  padding: .35rem .75rem;
+}
+#chat-list { padding: 8px; }
+#chat-list li { border: 0; border-radius: 12px; margin-bottom: 3px; color: var(--ink); }
+#chat-list li:hover { background: var(--surface); }
+#chat-list li.selected { background: #483325; color: var(--apricot); box-shadow: inset 3px 0 var(--orange); }
+.status-indicator.status-online { background: #91cf9c; box-shadow: none; }
+#typing-indicator-header:empty { display: none; }
+#chat-title { color: var(--ink); }
+.main { min-width: 0; background: var(--canvas); }
+#messages {
+  padding: 14px clamp(12px, 3vw, 44px);
+  gap: 8px;
+  background: radial-gradient(ellipse at top right, #32251c, var(--canvas) 76%);
+}
+.date-separator span { color: var(--muted); background: var(--panel); }
+.message { line-height: 1.45; padding: 1.45rem .85rem .45rem; transition: box-shadow .2s; }
+.message.own { background: var(--orange); color: #301e11; }
+.message.other { background: var(--surface); color: var(--ink); }
+.message .sender { color: var(--apricot); }
+.message .time { font-size: .69rem; }
+.message .reply-context {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: #241e19;
+  border: 0;
+  border-left: 3px solid var(--orange);
+  cursor: pointer;
+}
+.message.own .reply-context { color: #332115; background: #ffca97; border-color: #865022; }
+.message.highlighted { box-shadow: 0 0 0 2px #ffe4c2, 0 0 0 6px #ffbf7433, 0 4px 22px #ffb06b26; }
+.own-reply-btn, .other-reply-btn { min-width: 30px; height: 24px; font-size: 1rem; }
+.reply-preview, .file-preview { background: var(--surface); color: var(--ink); }
+.file-upload-label { color: var(--apricot); background: var(--surface); }
+button:focus-visible, a:focus-visible, .file-upload-label:focus-within { outline: 2px solid var(--apricot); outline-offset: 2px; }
+@media (max-width: 768px) {
+  .sidebar-header { gap: 8px; }
+  #message-input { font-size: 16px; }
+  .input-area { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .main, .message { transition: none; }
+}

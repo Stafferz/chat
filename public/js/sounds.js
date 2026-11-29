@@ -16,7 +16,7 @@ function note(ctx, start, duration, type, pitch, endPitch, volume) {
   tone.frequency.setValueAtTime(pitch, start);
   tone.frequency.exponentialRampToValueAtTime(endPitch, start + duration);
   envelope.gain.setValueAtTime(0, start);
-  envelope.gain.linearRampToValueAtTime(volume, start + 0.008);
+  envelope.gain.linearRampToValueAtTime(volume * 1.7, start + 0.008);
   envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   tone.connect(envelope);
   envelope.connect(ctx.destination);

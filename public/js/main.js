@@ -219,8 +219,19 @@ export function init() {
   });
   dom.messageInput.addEventListener('blur', () => setTimeout(updateViewport, 100));
 
-  // Blur keyboard when clicking in chat area (but keep when sending)
-  dom.messagesDiv.addEventListener('click', () => { if (document.activeElement === dom.messageInput) { dom.messageInput.blur(); } });
+  const replyControls = '.own-reply-btn, .other-reply-btn, .reply-context';
+  function keepComposerFocused(event) {
+    if (document.activeElement === dom.messageInput && event.target.closest(replyControls)) {
+      event.preventDefault();
+    }
+  }
+  dom.messagesDiv.addEventListener('pointerdown', keepComposerFocused);
+  dom.messagesDiv.addEventListener('mousedown', keepComposerFocused);
+  dom.messagesDiv.addEventListener('click', event => {
+    if (!event.target.closest(replyControls) && document.activeElement === dom.messageInput) {
+      dom.messageInput.blur();
+    }
+  });
 
   dom.scrollDownBtn.addEventListener('click', () => { dom.messagesDiv.scrollTo({ top: dom.messagesDiv.scrollHeight, behavior: 'smooth' }); });
   dom.messagesDiv.addEventListener('scroll', () => {

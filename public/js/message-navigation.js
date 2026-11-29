@@ -1,6 +1,8 @@
 // Message navigation handler - click message to scroll to it
-import { state } from './state.js';
 import { dom } from './dom.js';
+
+let highlighted;
+let highlightTimer;
 
 function highlightAndCenterMessage(message) {
   const containerRect = dom.messagesDiv.getBoundingClientRect();
@@ -13,10 +15,14 @@ function highlightAndCenterMessage(message) {
   const targetScrollTop = messageCenter - (dom.messagesDiv.clientHeight * 0.42);
   dom.messagesDiv.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
 
-  message.style.outline = '2px solid #ff8c00';
-  message.style.backgroundColor = 'rgba(255, 140, 0, 0.2)';
-  setTimeout(() => { message.style.outline = ''; }, 500);
-  setTimeout(() => { message.style.backgroundColor = ''; }, 1500);
+  clearTimeout(highlightTimer);
+  highlighted?.classList.remove('highlighted');
+  highlighted = message;
+  message.classList.add('highlighted');
+  highlightTimer = setTimeout(() => {
+    message.classList.remove('highlighted');
+    highlighted = null;
+  }, 2200);
 }
 
 export function initMessageNavigation() {
