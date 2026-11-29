@@ -25,7 +25,7 @@ export function initMessageNavigation() {
       const replyContext = e.target.closest('.reply-context');
       if (replyContext && replyContext.dataset.replyToId) {
         e.stopPropagation();
-        const original = dom.messagesDiv.querySelector(`[data-message-id="${replyContext.dataset.replyToId}"]`);
+        const original = dom.messagesDiv.querySelector(`[data-message-id="${CSS.escape(replyContext.dataset.replyToId)}"]`);
         if (original) {
           highlightAndCenterMessage(original);
         }

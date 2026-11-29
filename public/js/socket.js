@@ -1,9 +1,9 @@
 import { state } from './state.js';
 import { dom } from './dom.js';
 import { generateClientId, urlB64ToUint8Array } from './utils.js';
-import { saveToStorage } from './storage.js';
+import { storage } from './storage.js';
 import { updateCurrentUserNick, buildChatList } from './ui.js';
-import { playSelfSendSound } from './sounds.js';
+import { enableSound } from './sounds.js';
 
 export function initSocket() {
   const socket = io();
@@ -14,7 +14,27 @@ export function initSocket() {
     socket.emit('page visibility', { visible: document.visibilityState === 'visible' });
   };
   document.addEventListener('visibilitychange', reportPageVisibility);
-  socket.on('connect', reportPageVisibility);
+  let identity = state.currentUser && { name: state.currentUser.name, userId: state.currentUser.id };
+  function join() {
+    socket.emit('join', { ...identity, token: storage.getItem('sessionToken') });
+  }
+  socket.on('connect', () => {
+    reportPageVisibility();
+    if (identity) join();
+  });
+  function showConnectionError() {
+    dom.errorDiv.textContent = 'Нет связи с сервером. Повторяем подключение…';
+    dom.loginDiv.style.display = 'block';
+    dom.chatDiv.style.display = 'none';
+  }
+  socket.on('connect_error', showConnectionError);
+  socket.on('disconnect', reason => {
+    if (reason === 'io server disconnect') {
+      dom.loginDiv.style.display = 'block';
+      dom.chatDiv.style.display = 'none';
+    } else showConnectionError();
+  });
+  document.addEventListener('click', enableSound, { once: true });
 
   function updateNotificationButton({ subscribed = false, error = false } = {}) {
     if (!dom.notificationBtn) return;
@@ -45,46 +65,49 @@ export function initSocket() {
       alert('Уведомления заблокированы. Разрешите их в настройках сайта в браузере, затем обновите страницу.');
       return;
     }
-    await subscribeToPush(socket, true);
+    await subscribeToPush(true);
   });
 
   dom.joinBtn.addEventListener('click', () => {
     const name = dom.nameInput.value.trim();
     if (!name) return;
     if (name.length > 15) { dom.errorDiv.textContent = 'Имя слишком длинное (макс. 15 символов)'; return; }
-    let userId = localStorage.getItem('userId');
-    if (!userId) { userId = generateClientId(); localStorage.setItem('userId', userId); }
-    socket.emit('join', { name, userId });
-    if (!state.audioContext) state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    let userId = storage.getItem('userId');
+    if (!userId) { userId = generateClientId(); storage.setItem('userId', userId); }
+    identity = { name, userId };
+    dom.errorDiv.textContent = 'Подключение к чату…';
+    if (socket.connected) join();
+    else socket.connect();
     // A fresh login is a user gesture, so browsers allow the permission prompt here.
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().then(p => {
         updateNotificationButton();
-        if (p === 'granted' && state.currentUser) subscribeToPush(socket);
-      });
+        if (p === 'granted' && state.currentUser) subscribeToPush();
+      }).catch(() => updateNotificationButton());
     }
   });
 
   dom.nameInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') dom.joinBtn.click(); });
 
-  socket.on('joinError', (msg) => { dom.errorDiv.textContent = msg; if (state.currentUser) { localStorage.removeItem('userName'); localStorage.removeItem('userId'); location.reload(); } });
+  socket.on('joinError', (msg) => { dom.errorDiv.textContent = msg; });
 
   socket.on('joined', (user) => {
     state.currentUser = user;
-    localStorage.setItem('userName', user.name);
-    localStorage.setItem('userId', user.id);
+    storage.setItem('userName', user.name);
+    storage.setItem('userId', user.id);
     updateCurrentUserNick();
-    if (!state.audioContext) state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    storage.setItem('sessionToken', user.token);
+    dom.errorDiv.textContent = '';
     dom.loginDiv.style.display = 'none';
     dom.chatDiv.style.display = 'flex';
     reportPageVisibility();
-    subscribeToPush(socket);
+    subscribeToPush();
     history.replaceState({ screen: 'chatlist' }, '');
     startLastSeenTimer();
     socket.emit('get users');
   });
 
-  async function subscribeToPush(s, requestPermission = false) {
+  async function subscribeToPush(requestPermission = false) {
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       updateNotificationButton();
       return;
@@ -104,17 +127,23 @@ export function initSocket() {
       const publicKeyResp = await fetch('/api/vapid-public-key');
       if (!publicKeyResp.ok) throw new Error('Failed to get VAPID public key');
       const { publicKey } = await publicKeyResp.json();
-      const registration = await navigator.serviceWorker.register('/service-worker.js');
-      await registration.ready;
-      const existing = await registration.pushManager.getSubscription();
-      if (existing) await existing.unsubscribe();
-      const subscription = await registration.pushManager.subscribe({
+      await navigator.serviceWorker.register('/service-worker.js');
+      const registration = await navigator.serviceWorker.ready;
+      const key = urlB64ToUint8Array(publicKey);
+      let existing = await registration.pushManager.getSubscription();
+      const previousKey = existing && existing.options && existing.options.applicationServerKey;
+      if (existing && (!previousKey || String(new Uint8Array(previousKey)) !== String(key))) {
+        await existing.unsubscribe();
+        existing = null;
+      }
+      const subscription = existing || await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlB64ToUint8Array(publicKey)
+        applicationServerKey: key
       });
-      const subscribeResp = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: state.currentUser.id, subscription }) });
+      const subscribeResp = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: state.currentUser.id, token: state.currentUser.token, subscription }) });
       if (!subscribeResp.ok) throw new Error('Failed to save push subscription');
       updateNotificationButton({ subscribed: true });
+      state.pushSubscriptionAttempted = false;
     } catch (err) {
       state.pushSubscriptionAttempted = false;
       updateNotificationButton({ error: true });

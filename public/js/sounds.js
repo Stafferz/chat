@@ -1,13 +1,18 @@
 import { state } from './state.js';
 
+export function enableSound() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio || state.audioContext) return;
+  try { state.audioContext = new Audio(); } catch { /* Sound is optional. */ }
+}
+
 export function playBeep(freq, gainValue, duration) {
   if (!state.audioContext) return;
   if (state.audioContext.state === 'suspended') {
     const init = function() {
       state.audioContext.resume().then(() => {
         beep(state.audioContext, freq, gainValue, duration);
-        document.removeEventListener('click', init);
-      });
+      }).catch(() => {});
     };
     document.addEventListener('click', init, { once: true });
   } else if (state.audioContext.state === 'running') {

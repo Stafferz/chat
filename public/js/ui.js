@@ -315,7 +315,7 @@ export function displayMessage(msg, isGroup) {
     const replyDiv = document.createElement('div');
     replyDiv.className = 'reply-context';
     replyDiv.dataset.replyToId = msg.replyTo.id;
-    const replyText = msg.replyTo.text || '...';
+    const replyText = String(msg.replyTo.text || '...');
     replyDiv.textContent = `↩️ ${msg.replyTo.fromName}: ${replyText.substring(0, 30)}${replyText.length > 30 ? '…' : ''}`;
     messageDiv.appendChild(replyDiv);
   }
@@ -336,12 +336,13 @@ export function displayMessage(msg, isGroup) {
   if (msg.text) {
     const textSpan = document.createElement('div');
     textSpan.className = 'message-text';
-    textSpan.innerHTML = linkify(msg.text);
+    textSpan.appendChild(linkify(String(msg.text)));
     messageDiv.appendChild(textSpan);
   }
 
-  if (msg.fileInfo) {
-    const mime = msg.fileInfo.mimetype;
+  const uploadPath = /^\/uploads\/[\w.-]+$/;
+  if (msg.fileInfo && uploadPath.test(msg.fileInfo.url)) {
+    const mime = String(msg.fileInfo.mimetype || '');
     if (mime.startsWith('image/')) {
       const img = document.createElement('img');
       img.src = msg.fileInfo.url; img.alt = msg.fileInfo.originalname;
@@ -364,10 +365,10 @@ export function displayMessage(msg, isGroup) {
       const a = document.createElement('a');
       a.href = msg.fileInfo.url; a.download = msg.fileInfo.originalname;
       a.className = 'file-attachment';
-      a.innerHTML = `📎 <span>${msg.fileInfo.originalname}</span>`;
+      a.textContent = `📎 ${msg.fileInfo.originalname}`;
       messageDiv.appendChild(a);
     }
-  } else if (msg.imageUrl) {
+  } else if (msg.imageUrl && uploadPath.test(msg.imageUrl)) {
     if (/\.(mp4|webm|ogg|mov|avi)$/i.test(msg.imageUrl)) {
       const video = document.createElement('video');
       video.src = msg.imageUrl; video.controls = true;

@@ -17,7 +17,9 @@
     <h2>Оранжевый чат</h2>
     <input type="text" id="name-input" placeholder="Ваше имя" autofocus maxlength="15">
     <button id="join-btn">Войти</button>
-    <div id="error"></div>
+    <div id="error" role="status"></div>
+    <noscript>Для работы чата включите JavaScript.</noscript>
+    <script nomodule>document.getElementById('error').textContent = 'Для работы чата обновите браузер.';</script>
   </div>
 
   <div id="chat">

@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { dom } from './dom.js';
-import { loadFromStorage, saveToStorage, clearStorageAndRelogin } from './storage.js';
+import { storage, loadFromStorage, saveToStorage, clearStorageAndRelogin } from './storage.js';
 import { initSocket } from './socket.js';
 import { initHandlers } from './handlers.js';
 import { initGroups } from './groups.js';
@@ -73,8 +73,6 @@ export function sendMessage() {
         alert('Не удалось загрузить или отправить файл');
       } finally {
         resetSendButton();
-        dom.messageInput.value = '';
-        dom.messageInput.style.height = 'auto';
       }
     };
     xhr.onerror = () => {
@@ -110,22 +108,25 @@ function scrollMessagesToBottom() {
 }
 
 export function init() {
+  if (typeof window.io !== 'function') {
+    dom.errorDiv.textContent = 'Не удалось загрузить чат. Проверьте соединение и обновите страницу.';
+    return;
+  }
   // Load saved
   const saved = loadFromStorage();
   if (saved.hasSaved) {
     state.currentUser = { id: saved.id, name: saved.name };
     dom.nameInput.value = saved.name;
     updateCurrentUserNick();
-    const savedHistory = localStorage.getItem('chatHistory');
+    const savedHistory = storage.getItem('chatHistory');
     if (savedHistory) {
       try { state.chatHistory = JSON.parse(savedHistory); for (let p in state.chatHistory) if (state.chatHistory[p].isTyping === undefined) state.chatHistory[p].isTyping = false; } catch(e) {}
     }
-    const savedGroups = localStorage.getItem('groups');
+    const savedGroups = storage.getItem('groups');
     if (savedGroups) { try { state.groups = JSON.parse(savedGroups); } catch(e) {} }
-    const savedGroupMessages = localStorage.getItem('groupMessages');
+    const savedGroupMessages = storage.getItem('groupMessages');
     if (savedGroupMessages) { try { state.groupMessages = JSON.parse(savedGroupMessages); } catch(e) {} }
-    dom.loginDiv.style.display = 'none';
-    dom.chatDiv.style.display = 'flex';
+    dom.errorDiv.textContent = 'Подключение к чату…';
   }
 
   const socket = initSocket();
@@ -232,12 +233,7 @@ export function init() {
     if (event.state && event.state.screen === 'chatlist' && state.selectedChat) closeChat();
   });
 
-  if (saved.hasSaved && state.currentUser) {
-    socket.emit('join', { name: saved.name, userId: saved.id });
-    if (!state.audioContext) state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    import('./ui.js').then(m => m.buildChatList());
-    import('./socket.js').then(() => { /* timer started in initSocket */ });
-  }
+  updateViewport();
 }
 
 if (document.readyState === 'loading') {

@@ -1,3 +1,4 @@
+const { randomBytes } = require('node:crypto');
 const store = require('../store');
 const { generateId } = require('../utils/id');
 
@@ -7,9 +8,21 @@ function registerPresence(io, socket) {
     socket.data.pageVisible = visible === true;
   });
 
-  socket.on('join', ({ name, userId }) => {
+  socket.on('join', ({ name, userId, token }) => {
     if (!userId) userId = generateId();
-    if (name && name.length > 15) { socket.emit('joinError', 'Имя слишком длинное (макс. 15 символов)'); return; }
+    if (typeof name !== 'string' || !name.trim() || name.length > 15 ||
+        typeof userId !== 'string' || !/^[\w-]{1,100}$/.test(userId) || userId in Object.prototype) {
+      socket.emit('joinError', 'Проверьте имя и идентификатор пользователя.');
+      return;
+    }
+    if (socket.data.userId && socket.data.userId !== userId) return;
+    const knownToken = store.sessionTokens.get(userId);
+    if (knownToken && token !== knownToken) {
+      socket.emit('joinError', 'Не удалось восстановить сеанс. Откройте чат в исходном профиле браузера.');
+      return;
+    }
+    socket.data.userId = userId;
+    if (!knownToken) store.sessionTokens.set(userId, randomBytes(32).toString('hex'));
 
     if (store.users.has(userId)) {
       const existing = store.users.get(userId);
@@ -27,7 +40,7 @@ function registerPresence(io, socket) {
       store.users.set(userId, { id: userId, name, socketId: socket.id });
     }
 
-    socket.emit('joined', { id: userId, name });
+    socket.emit('joined', { id: userId, name, token: store.sessionTokens.get(userId) });
 
     if (store.offlineMessages.has(userId)) {
       store.offlineMessages.get(userId).forEach(msg => socket.emit('private message', msg));
@@ -38,6 +51,8 @@ function registerPresence(io, socket) {
       .filter(([_, g]) => g.members.includes(userId))
       .map(([gid, g]) => ({ id: gid, name: g.name, members: g.members }));
     socket.emit('groups list', userGroups);
+    for (const msg of store.groupOfflineMessages.get(userId) || []) socket.emit('group message', msg);
+    store.groupOfflineMessages.delete(userId);
 
     broadcastUserList(io);
   });

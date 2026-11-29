@@ -7,6 +7,7 @@ function registerPrivate(io, socket) {
     const fromUser = Array.from(store.users.values()).find(u => u.socketId === socket.id);
     if (!fromUser) return;
 
+    if (typeof to !== 'string' || (text != null && typeof text !== 'string')) return;
     const message = {
       id: generateId(),
       from: fromUser.id,

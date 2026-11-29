@@ -10,19 +10,21 @@ export function initUpload(socket) {
     if (dom.fileUpload.files.length) {
       state.selectedFile = dom.fileUpload.files[0];
       dom.fileNameSpan.textContent = state.selectedFile.name;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        dom.fileThumb.innerHTML = '';
-        if (state.selectedFile.type.startsWith('image/')) {
+      const file = state.selectedFile;
+      dom.fileThumb.textContent = '';
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (state.selectedFile !== file) return;
           const img = document.createElement('img');
           img.src = e.target.result;
           img.style.maxWidth = '30px'; img.style.maxHeight = '30px'; img.style.borderRadius = '4px';
           dom.fileThumb.appendChild(img);
-        } else if (state.selectedFile.type.startsWith('video/')) dom.fileThumb.textContent = '🎥';
-        else if (state.selectedFile.type.startsWith('audio/') || /\.mp3$/i.test(state.selectedFile.name)) dom.fileThumb.textContent = '🎵';
-        else dom.fileThumb.textContent = '📎';
-      };
-      reader.readAsDataURL(state.selectedFile);
+        };
+        reader.readAsDataURL(file);
+      } else if (file.type.startsWith('video/')) dom.fileThumb.textContent = '🎥';
+      else if (file.type.startsWith('audio/') || /\.mp3$/i.test(file.name)) dom.fileThumb.textContent = '🎵';
+      else dom.fileThumb.textContent = '📎';
       dom.filePreview.style.display = 'flex';
     } else {
       cancelFile();
@@ -36,16 +38,19 @@ export function initUpload(socket) {
         e.preventDefault();
         const file = item.getAsFile();
         if (!state.selectedChat) { alert('Сначала выберите чат'); return; }
+        const chat = state.selectedChat;
+        const replyTo = state.replyToMessage && { ...state.replyToMessage };
         const formData = new FormData();
         formData.append('file', file);
         try {
           const res = await fetch('/upload', { method: 'POST', body: formData });
+          if (!res.ok) throw new Error('Upload failed: ' + res.status);
           const data = await res.json();
           const fileInfo = { url: data.url, mimetype: data.mimetype, originalname: data.originalname };
-          if (state.selectedChat.isGroup) {
-            socket.emit('group message', { groupId: state.selectedChat.id, text: '', fileInfo: fileInfo, replyTo: state.replyToMessage ? { id: state.replyToMessage.id, text: state.replyToMessage.text, fromName: state.replyToMessage.fromName } : null });
+          if (chat.isGroup) {
+            socket.emit('group message', { groupId: chat.id, text: '', fileInfo, replyTo });
           } else {
-            socket.emit('private message', { to: state.selectedChat.id, text: '', fileInfo: fileInfo, replyTo: state.replyToMessage ? { id: state.replyToMessage.id, text: state.replyToMessage.text, fromName: state.replyToMessage.fromName } : null });
+            socket.emit('private message', { to: chat.id, text: '', fileInfo, replyTo });
           }
           playSelfSendSound();
         } catch (err) {

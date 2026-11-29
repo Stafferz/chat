@@ -11,22 +11,24 @@ export function urlB64ToUint8Array(base64String) {
   return outputArray;
 }
 
-export function escapeHtml(text = '') {
-  const div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
-  return div.innerHTML;
-}
-
-export function linkify(text = '') {
-  if (!text) return '';
-  const escaped = escapeHtml(text);
-  const urlRegex = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
-  return escaped.replace(urlRegex, (url) => {
-    let href = url;
-    if (href.toLowerCase().startsWith('www.')) href = 'https://' + href;
-    if (/^javascript:/i.test(href)) return url;
-    return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="message-link">${url}</a>`;
-  });
+export function linkify(text) {
+  const fragment = document.createDocumentFragment();
+  const pattern = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+  let start = 0;
+  let match;
+  while ((match = pattern.exec(text))) {
+    fragment.append(document.createTextNode(text.slice(start, match.index)));
+    const link = document.createElement('a');
+    link.textContent = match[0];
+    link.href = /^www\./i.test(match[0]) ? 'https://' + match[0] : match[0];
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.className = 'message-link';
+    fragment.append(link);
+    start = pattern.lastIndex;
+  }
+  fragment.append(document.createTextNode(text.slice(start)));
+  return fragment;
 }
 
 export function formatLastSeen(timestamp) {

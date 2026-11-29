@@ -8,8 +8,8 @@ function initVapid() {
   vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
   if (!vapidPublicKey || !vapidPrivateKey) {
     const vapidKeys = webPush.generateVAPIDKeys();
-    vapidPublicKey = vapidPublicKey || vapidKeys.publicKey;
-    vapidPrivateKey = vapidPrivateKey || vapidKeys.privateKey;
+    vapidPublicKey = vapidKeys.publicKey;
+    vapidPrivateKey = vapidKeys.privateKey;
   }
   webPush.setVapidDetails(
     process.env.VAPID_EMAIL || 'mailto:example@yourdomain.com',

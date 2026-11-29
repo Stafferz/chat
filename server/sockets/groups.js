@@ -8,12 +8,13 @@ function registerGroups(io, socket) {
     if (!creator) return;
 
     if (!Array.isArray(members)) members = [];
+    members = [...new Set(members.filter(id => typeof id === 'string' && store.sessionTokens.has(id)))];
     if (!members.includes(creator.id)) members.push(creator.id);
 
     const groupId = generateId();
     const newGroup = {
       id: groupId,
-      name: name || 'Группа',
+      name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : 'Группа',
       members: members,
       createdAt: Date.now()
     };
@@ -29,15 +30,13 @@ function registerGroups(io, socket) {
         }
       }
     });
-
-    socket.emit('group created', { id: groupId, name: newGroup.name, members: newGroup.members });
   });
 
   socket.on('group message', ({ groupId, text, fileInfo, replyTo }) => {
     const fromUser = Array.from(store.users.values()).find(u => u.socketId === socket.id);
     if (!fromUser) return;
     const group = store.groups.get(groupId);
-    if (!group) return;
+    if (!group || !group.members.includes(fromUser.id)) return;
 
     const message = {
       id: generateId(),
@@ -61,8 +60,8 @@ function registerGroups(io, socket) {
         const memberSocket = io.sockets.sockets.get(member.socketId);
         if (memberSocket) memberSocket.emit('group message', message);
       } else {
-        if (!store.groupOfflineMessages.has(groupId)) store.groupOfflineMessages.set(groupId, []);
-        store.groupOfflineMessages.get(groupId).push(message);
+        if (!store.groupOfflineMessages.has(memberId)) store.groupOfflineMessages.set(memberId, []);
+        store.groupOfflineMessages.get(memberId).push(message);
       }
     });
 
@@ -78,7 +77,7 @@ function registerGroups(io, socket) {
     const fromUser = Array.from(store.users.values()).find(u => u.socketId === socket.id);
     if (!fromUser) return;
     const group = store.groups.get(groupId);
-    if (!group) return;
+    if (!group || !group.members.includes(fromUser.id)) return;
 
     const msgs = store.groupMessages.get(groupId) || [];
     const msgIndex = msgs.findIndex(m => m.id === messageId);
@@ -103,7 +102,7 @@ function registerGroups(io, socket) {
     const fromUser = Array.from(store.users.values()).find(u => u.socketId === socket.id);
     if (!fromUser) return;
     const group = store.groups.get(groupId);
-    if (!group) return;
+    if (!group || !group.members.includes(fromUser.id)) return;
 
     const msgs = store.groupMessages.get(groupId) || [];
     const msgIndex = msgs.findIndex(m => m.id === messageId);
@@ -111,6 +110,10 @@ function registerGroups(io, socket) {
     if (msgs[msgIndex].from !== fromUser.id) return;
 
     msgs.splice(msgIndex, 1);
+    for (const id of group.members) {
+      const queue = store.groupOfflineMessages.get(id);
+      if (queue) store.groupOfflineMessages.set(id, queue.filter(msg => msg.id !== messageId));
+    }
 
     group.members.forEach(memberId => {
       const member = store.users.get(memberId);

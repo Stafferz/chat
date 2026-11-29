@@ -1,7 +1,7 @@
 const webPush = require('web-push');
 const { pushSubscriptions } = require('../store');
 
-function sendNotification(userId, payload, io) {
+async function sendNotification(userId, payload, io) {
   const { users } = require('../store');
   const user = users.get(userId);
   const recipientSocket = user && user.socketId && io && io.sockets && io.sockets.sockets
@@ -12,10 +12,12 @@ function sendNotification(userId, payload, io) {
   }
   const sub = pushSubscriptions.get(userId);
   if (!sub) return;
-  webPush.sendNotification(sub, JSON.stringify(payload)).catch((e) => {
+  try {
+    await webPush.sendNotification(sub, JSON.stringify(payload));
+  } catch (e) {
     console.error('Push send error:', e.message || e);
-    if (e.statusCode === 404 || e.statusCode === 410) pushSubscriptions.delete(userId);
-  });
+    if ((e.statusCode === 404 || e.statusCode === 410) && pushSubscriptions.get(userId) === sub) pushSubscriptions.delete(userId);
+  }
 }
 
 module.exports = { sendNotification };

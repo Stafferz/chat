@@ -23,7 +23,6 @@ export function initHandlers(socket) {
     const message = { id: msg.id, fromName: msg.fromName, text: msg.text, imageUrl: msg.imageUrl, fileInfo: msg.fileInfo, replyTo: msg.replyTo, isOwn, read: isOwn, time, timestamp: msg.timestamp, edited: msg.edited || false };
     state.chatHistory[peerId].messages.push(message);
     if (!isOwn) state.chatHistory[peerId].peerName = msg.fromName;
-    saveToStorage();
     const isActiveChat = state.selectedChat && !state.selectedChat.isGroup && state.selectedChat.id === peerId;
     if (!isOwn) {
       if (isActiveChat) playActiveChatSound(); else playNotificationSound();
@@ -34,6 +33,7 @@ export function initHandlers(socket) {
       if (!isOwn) message.read = true;
       if (isOwn || wasAtBottom) scrollToBottomAfterLayout();
     }
+    saveToStorage();
     buildChatList();
   });
 
@@ -59,8 +59,10 @@ export function initHandlers(socket) {
 
   socket.on('message edited', ({ messageId, newText, from }) => {
     for (let peerId in state.chatHistory) {
+      const own = from === state.currentUser.id;
+      if (!own && peerId !== from) continue;
       const msgs = state.chatHistory[peerId].messages;
-      const idx = msgs.findIndex(m => m.id === messageId);
+      const idx = msgs.findIndex(m => m.id === messageId && m.isOwn === own);
       if (idx !== -1) { msgs[idx].text = newText; msgs[idx].edited = true; break; }
     }
     saveToStorage();
@@ -83,8 +85,10 @@ export function initHandlers(socket) {
 
   socket.on('message deleted', ({ messageId, from }) => {
     for (let peerId in state.chatHistory) {
+      const own = from === state.currentUser.id;
+      if (!own && peerId !== from) continue;
       const msgs = state.chatHistory[peerId].messages;
-      const idx = msgs.findIndex(m => m.id === messageId);
+      const idx = msgs.findIndex(m => m.id === messageId && m.isOwn === own);
       if (idx !== -1) { msgs.splice(idx, 1); break; }
     }
     saveToStorage();
@@ -128,6 +132,7 @@ export function initHandlers(socket) {
 
   socket.on('user list', (online) => {
     state.onlineUsers = online;
+    state.allUsers = online.filter(user => user.id !== state.currentUser?.id);
     buildChatList();
     updateChatTitle();
   });
@@ -139,6 +144,6 @@ export function initHandlers(socket) {
   });
 
   socket.on('kicked', (data) => {
-    if (data.userId === state.currentUser?.id) { alert(data.message); location.reload(); }
+    if (data.userId === state.currentUser?.id) { dom.errorDiv.textContent = data.message; }
   });
 }

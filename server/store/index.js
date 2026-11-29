@@ -11,6 +11,7 @@ module.exports = {
   users,
   offlineMessages,
   pushSubscriptions,
+  sessionTokens: new Map(),
   lastSeen,
   groups,
   groupMessages,
