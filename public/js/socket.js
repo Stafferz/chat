@@ -34,7 +34,8 @@ export function initSocket() {
       dom.chatDiv.style.display = 'none';
     } else showConnectionError();
   });
-  document.addEventListener('click', enableSound, { once: true });
+  document.addEventListener('click', enableSound, true);
+  document.addEventListener('keydown', enableSound, true);
 
   function updateNotificationButton({ subscribed = false, error = false } = {}) {
     if (!dom.notificationBtn) return;

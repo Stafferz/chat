@@ -2,35 +2,50 @@ import { state } from './state.js';
 
 export function enableSound() {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio || state.audioContext) return;
-  try { state.audioContext = new Audio(); } catch { /* Sound is optional. */ }
+  if (!Audio) return;
+  try {
+    if (!state.audioContext) state.audioContext = new Audio();
+    if (state.audioContext.state === 'suspended') state.audioContext.resume().catch(() => {});
+  } catch { /* Chat works without audio output. */ }
 }
 
-export function playBeep(freq, gainValue, duration) {
-  if (!state.audioContext) return;
-  if (state.audioContext.state === 'suspended') {
-    const init = function() {
-      state.audioContext.resume().then(() => {
-        beep(state.audioContext, freq, gainValue, duration);
-      }).catch(() => {});
-    };
-    document.addEventListener('click', init, { once: true });
-  } else if (state.audioContext.state === 'running') {
-    beep(state.audioContext, freq, gainValue, duration);
-  }
+function note(ctx, start, duration, type, pitch, endPitch, volume) {
+  const tone = ctx.createOscillator();
+  const envelope = ctx.createGain();
+  tone.type = type;
+  tone.frequency.setValueAtTime(pitch, start);
+  tone.frequency.exponentialRampToValueAtTime(endPitch, start + duration);
+  envelope.gain.setValueAtTime(0, start);
+  envelope.gain.linearRampToValueAtTime(volume, start + 0.008);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  tone.connect(envelope);
+  envelope.connect(ctx.destination);
+  tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
+  tone.start(start);
+  tone.stop(start + duration);
 }
 
-function beep(ctx, freq, gainValue, duration) {
-  const oscillator = ctx.createOscillator();
-  const gainNode = ctx.createGain();
-  oscillator.connect(gainNode);
-  gainNode.connect(ctx.destination);
-  oscillator.frequency.value = freq;
-  gainNode.gain.value = gainValue;
-  oscillator.start();
-  oscillator.stop(ctx.currentTime + duration);
+export function playSelfSendSound() {
+  const ctx = state.audioContext;
+  if (ctx?.state !== 'running') return;
+  note(ctx, ctx.currentTime, 0.11, 'sine', 370, 760, 0.13);
 }
 
-export function playNotificationSound() { playBeep(800, 0.2, 0.1); }
-export function playActiveChatSound() { playBeep(600, 0.1, 0.05); }
-export function playSelfSendSound() { playBeep(600, 0.1, 0.05); }
+export function playActiveChatSound() {
+  const ctx = state.audioContext;
+  if (ctx?.state !== 'running') return;
+  const start = ctx.currentTime;
+  note(ctx, start, 0.13, 'triangle', 659, 650, 0.13);
+  note(ctx, start + 0.10, 0.17, 'triangle', 494, 488, 0.11);
+}
+
+export function playNotificationSound() {
+  const ctx = state.audioContext;
+  if (ctx?.state !== 'running') return;
+  const start = ctx.currentTime;
+  [587, 740, 880].forEach((pitch, index) => {
+    const at = start + index * 0.105;
+    note(ctx, at, index === 2 ? 0.34 : 0.16, 'sine', pitch, pitch, 0.16);
+    note(ctx, at, 0.075, 'sine', pitch * 2.01, pitch * 2.01, 0.035);
+  });
+}
