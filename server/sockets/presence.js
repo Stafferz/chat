@@ -1,4 +1,5 @@
 const { randomBytes } = require('node:crypto');
+const delivery = require('./delivery');
 const store = require('../store');
 const { generateId } = require('../utils/id');
 
@@ -42,19 +43,18 @@ function registerPresence(io, socket) {
 
     socket.emit('joined', { id: userId, name, token: store.sessionTokens.get(userId) });
 
-    if (store.offlineMessages.has(userId)) {
-      store.offlineMessages.get(userId).forEach(msg => socket.emit('private message', msg));
-      store.offlineMessages.delete(userId);
-    }
-
     const userGroups = Array.from(store.groups.entries())
       .filter(([_, g]) => g.members.includes(userId))
       .map(([gid, g]) => ({ id: gid, name: g.name, members: g.members }));
     socket.emit('groups list', userGroups);
-    for (const msg of store.groupOfflineMessages.get(userId) || []) socket.emit('group message', msg);
-    store.groupOfflineMessages.delete(userId);
+    delivery.replay(socket, userId);
 
     broadcastUserList(io);
+  });
+
+  socket.on('message saved', ({ id }) => {
+    const userId = socket.data.userId;
+    if (store.users.get(userId)?.socketId === socket.id) delivery.remove(userId, id);
   });
 
   socket.on('get users', () => {

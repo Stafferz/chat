@@ -1,3 +1,4 @@
+const delivery = require('./delivery');
 const store = require('../store');
 const { generateId } = require('../utils/id');
 const { sendNotification } = require('./notifications');
@@ -55,14 +56,7 @@ function registerGroups(io, socket) {
 
     group.members.forEach(memberId => {
       if (memberId === fromUser.id) return;
-      const member = store.users.get(memberId);
-      if (member && member.socketId) {
-        const memberSocket = io.sockets.sockets.get(member.socketId);
-        if (memberSocket) memberSocket.emit('group message', message);
-      } else {
-        if (!store.groupOfflineMessages.has(memberId)) store.groupOfflineMessages.set(memberId, []);
-        store.groupOfflineMessages.get(memberId).push(message);
-      }
+      delivery.deliver(io, memberId, message);
     });
 
     socket.emit('group message', message);
@@ -111,8 +105,7 @@ function registerGroups(io, socket) {
 
     msgs.splice(msgIndex, 1);
     for (const id of group.members) {
-      const queue = store.groupOfflineMessages.get(id);
-      if (queue) store.groupOfflineMessages.set(id, queue.filter(msg => msg.id !== messageId));
+      delivery.remove(id, messageId);
     }
 
     group.members.forEach(memberId => {

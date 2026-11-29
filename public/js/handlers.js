@@ -14,12 +14,31 @@ function scrollToBottomAfterLayout() {
 }
 
 export function initHandlers(socket) {
+  function saveAndConfirm(msg) {
+    const { privateSaved, groupsSaved } = saveToStorage();
+    if (msg.from !== state.currentUser.id && (msg.groupId ? groupsSaved : privateSaved)) {
+      socket.emit('message saved', { id: msg.id });
+    }
+  }
+
+  function alreadyReceived(messages, msg) {
+    const existing = messages.find(item => item.id === msg.id);
+    if (!existing) return false;
+    if (msg.edited) {
+      existing.text = msg.text;
+      existing.edited = true;
+    }
+    saveAndConfirm(msg);
+    return true;
+  }
+
   socket.on('private message', (msg) => {
     const isOwn = msg.from === state.currentUser.id;
     const peerId = isOwn ? msg.to : msg.from;
     if (state.chatHistory[msg.from]) state.chatHistory[msg.from].isTyping = false;
     const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     if (!state.chatHistory[peerId]) state.chatHistory[peerId] = { messages: [], peerName: null, isTyping: false };
+    if (alreadyReceived(state.chatHistory[peerId].messages, msg)) return;
     const message = { id: msg.id, fromName: msg.fromName, text: msg.text, imageUrl: msg.imageUrl, fileInfo: msg.fileInfo, replyTo: msg.replyTo, isOwn, read: isOwn, time, timestamp: msg.timestamp, edited: msg.edited || false };
     state.chatHistory[peerId].messages.push(message);
     if (!isOwn) state.chatHistory[peerId].peerName = msg.fromName;
@@ -33,7 +52,7 @@ export function initHandlers(socket) {
       if (!isOwn) message.read = true;
       if (isOwn || wasAtBottom) scrollToBottomAfterLayout();
     }
-    saveToStorage();
+    saveAndConfirm(msg);
     buildChatList();
   });
 
@@ -42,9 +61,10 @@ export function initHandlers(socket) {
     const groupId = msg.groupId;
     const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     if (!state.groupMessages[groupId]) state.groupMessages[groupId] = [];
+    if (alreadyReceived(state.groupMessages[groupId], msg)) return;
     const message = { id: msg.id, fromName: msg.fromName, text: msg.text, fileInfo: msg.fileInfo, replyTo: msg.replyTo, isOwn, time, timestamp: msg.timestamp, edited: msg.edited || false };
     state.groupMessages[groupId].push(message);
-    saveToStorage();
+    saveAndConfirm(msg);
     const isActiveChat = state.selectedChat && state.selectedChat.isGroup && state.selectedChat.id === groupId;
     if (!isOwn) {
       if (isActiveChat) playActiveChatSound(); else playNotificationSound();

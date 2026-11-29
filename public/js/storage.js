@@ -11,7 +11,8 @@ export const storage = {
     try {
       window.localStorage.setItem(key, value);
       memory.delete(key);
-    } catch { memory.set(key, value); }
+      return true;
+    } catch { memory.set(key, value); return false; }
   },
   removeItem(key) {
     memory.set(key, null);
@@ -34,9 +35,10 @@ export function saveToStorage() {
     storage.setItem('userName', state.currentUser.name);
     storage.setItem('userId', state.currentUser.id);
   }
-  storage.setItem('chatHistory', JSON.stringify(state.chatHistory));
+  const privateSaved = storage.setItem('chatHistory', JSON.stringify(state.chatHistory));
   storage.setItem('groups', JSON.stringify(state.groups));
-  storage.setItem('groupMessages', JSON.stringify(state.groupMessages));
+  const groupsSaved = storage.setItem('groupMessages', JSON.stringify(state.groupMessages));
+  return { privateSaved, groupsSaved };
 }
 
 export function clearStorageAndRelogin() {
