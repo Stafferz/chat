@@ -65,7 +65,7 @@ body {
 #chat-list li { border: 0; border-radius: 12px; margin-bottom: 3px; color: var(--ink); }
 #chat-list li:hover { background: var(--surface); }
 #chat-list li.selected { background: #5b3816; color: var(--apricot); box-shadow: inset 3px 0 var(--orange); }
-.status-indicator.status-online { background: #91cf9c; box-shadow: none; }
+.status-indicator.status-online { background: #45ff78; box-shadow: 0 0 5px #45ff7855; }
 #typing-indicator-header:empty { display: none; }
 #chat-title { color: var(--ink); }
 .main { min-width: 0; background: var(--canvas); }
