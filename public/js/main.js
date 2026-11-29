@@ -4,15 +4,17 @@ import { storage, loadFromStorage, saveToStorage, clearStorageAndRelogin } from 
 import { initSocket } from './socket.js';
 import { initHandlers } from './handlers.js';
 import { initGroups } from './groups.js';
-import { initUpload } from './upload.js';
+import { initUpload, uploadAttachment } from './upload.js';
 import { updateCurrentUserNick, adjustMessagesHeight, updateScrollButtonPosition, closeChat, cancelReply, cancelFile } from './ui.js';
 import { initMessageNavigation, setupMessageClickNavigation } from './message-navigation.js';
 import { playSelfSendSound } from './sounds.js';
 
-export function sendMessage() {
-  if (!state.selectedChat) return;
+let uploading = false;
+
+export async function sendMessage() {
+  if (!state.selectedChat || uploading) return;
   const text = dom.messageInput.value.trim();
-  if (!text && !state.selectedFile && !state.isEditing) return;
+  if (!text && !state.selectedFiles.length && !state.isEditing) return;
   const socket = window._socket;
   if (!socket) return;
 
@@ -31,56 +33,42 @@ export function sendMessage() {
     return;
   }
 
-  if (state.selectedFile) {
-    const fileToSend = state.selectedFile;
-    const replyToCopy = state.replyToMessage ? { id: state.replyToMessage.id, text: state.replyToMessage.text, fromName: state.replyToMessage.fromName } : null;
-    const textToSend = text;
-    const targetId = state.selectedChat.id;
-    const isGroup = state.selectedChat.isGroup;
+  if (state.selectedFiles.length) {
+    const files = state.selectedFiles;
+    const chat = state.selectedChat;
+    const replyTo = state.replyToMessage && { ...state.replyToMessage };
+    const failed = [];
+    let sent = 0;
+    uploading = true;
+    dom.sendBtn.disabled = true;
     cancelReply();
     cancelFile();
-
-    const formData = new FormData();
-    formData.append('file', fileToSend);
-    const resetSendButton = () => {
-      dom.sendBtn.textContent = 'Отправить';
-      dom.sendBtn.disabled = false;
-    };
-    dom.sendBtn.textContent = '0%';
-    dom.sendBtn.disabled = true;
     dom.messageInput.value = '';
     dom.messageInput.style.height = 'auto';
-
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/upload', true);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) dom.sendBtn.textContent = Math.round((e.loaded / e.total) * 100) + '%';
-    };
-    xhr.onload = () => {
-      try {
-        if (xhr.status !== 200) throw new Error('Upload failed: ' + xhr.status);
-        const data = JSON.parse(xhr.responseText);
-        const fileInfo = { url: data.url, mimetype: data.mimetype, originalname: data.originalname };
-        if (isGroup) {
-          socket.emit('group message', { groupId: targetId, text: textToSend, fileInfo, replyTo: replyToCopy });
-        } else {
-          socket.emit('private message', { to: targetId, text: textToSend, fileInfo, replyTo: replyToCopy });
+    try {
+      for (const [index, file] of files.entries()) {
+        const progress = percent => {
+          dom.sendBtn.textContent = `${index + 1}/${files.length} · ${percent}%`;
+        };
+        progress(0);
+        try {
+          const fileInfo = await uploadAttachment(file, progress);
+          if (!socket.connected) throw new Error('Disconnected');
+          const message = { text: sent === 0 ? text : '', fileInfo, replyTo };
+          if (chat.isGroup) socket.emit('group message', { ...message, groupId: chat.id });
+          else socket.emit('private message', { ...message, to: chat.id });
+          sent++;
+        } catch {
+          failed.push(file.name);
         }
-        playSelfSendSound();
-        scrollMessagesToBottom();
-      } catch (err) {
-        console.error('Ошибка отправки файла:', err);
-        alert('Не удалось загрузить или отправить файл');
-      } finally {
-        resetSendButton();
       }
-    };
-    xhr.onerror = () => {
-      resetSendButton();
-      alert('Ошибка сети при загрузке файла');
-    };
-    xhr.onabort = resetSendButton;
-    xhr.send(formData);
+      if (sent) playSelfSendSound();
+      if (failed.length) alert('Не удалось отправить: ' + failed.join(', '));
+    } finally {
+      uploading = false;
+      dom.sendBtn.textContent = 'Отправить';
+      dom.sendBtn.disabled = !state.selectedChat;
+    }
   } else {
     const replyToCopy = state.replyToMessage ? { id: state.replyToMessage.id, text: state.replyToMessage.text, fromName: state.replyToMessage.fromName } : null;
     cancelReply();
@@ -138,13 +126,13 @@ export function init() {
 
   dom.changeNickBtn.addEventListener('click', clearStorageAndRelogin);
   dom.backBtn.addEventListener('click', closeChat);
-  // Prevent the send button from taking focus on touch devices.
-  // Keeping focus on the textarea prevents the on-screen keyboard from closing.
-  dom.sendBtn.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch' || e.pointerType === 'pen' || e.pointerType === 'mouse') {
-      e.preventDefault();
-    }
-  });
+  function preserveInputFocus(event) {
+    if (document.activeElement === dom.messageInput) event.preventDefault();
+  }
+  for (const control of [dom.sendBtn, dom.uploadLabel, dom.cancelReplyBtn, dom.scrollDownBtn, dom.cancelFileBtn]) {
+    control.addEventListener('pointerdown', preserveInputFocus);
+    control.addEventListener('mousedown', preserveInputFocus);
+  }
   dom.sendBtn.addEventListener('click', () => { sendMessage(); });
   dom.cancelReplyBtn.addEventListener('click', cancelReply);
   dom.clearChatBtn.addEventListener('click', () => {

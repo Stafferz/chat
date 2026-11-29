@@ -3,19 +3,54 @@ import { dom } from './dom.js';
 import { cancelReply, cancelFile } from './ui.js';
 import { playSelfSendSound } from './sounds.js';
 
+export function uploadAttachment(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/upload');
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+    };
+    xhr.onload = () => {
+      if (xhr.status === 200 && xhr.response?.url) resolve(xhr.response);
+      else reject(new Error('Upload failed: ' + xhr.status));
+    };
+    xhr.onerror = xhr.onabort = () => reject(new Error('Upload interrupted'));
+    const body = new FormData();
+    body.append('file', file);
+    xhr.send(body);
+  });
+}
+
 export function initUpload(socket) {
   dom.cancelFileBtn.addEventListener('click', cancelFile);
 
+  let restoreComposer = false;
+  dom.uploadLabel.addEventListener('click', () => {
+    restoreComposer = document.activeElement === dom.messageInput;
+    dom.fileUpload.click();
+  });
+  function restoreFocus() {
+    if (restoreComposer && !dom.messageInput.disabled && document.activeElement !== dom.messageInput) {
+      dom.messageInput.focus({ preventScroll: true });
+    }
+    restoreComposer = false;
+  }
+  dom.fileUpload.addEventListener('cancel', restoreFocus);
   dom.fileUpload.addEventListener('change', () => {
+    restoreFocus();
     if (dom.fileUpload.files.length) {
-      state.selectedFile = dom.fileUpload.files[0];
-      dom.fileNameSpan.textContent = state.selectedFile.name;
-      const file = state.selectedFile;
+      const files = Array.from(dom.fileUpload.files);
+      state.selectedFiles = files;
+      const names = files.map(file => file.name).join(', ');
+      dom.fileNameSpan.textContent = files.length > 1 ? `Файлов: ${files.length} · ${names}` : names;
+      dom.fileNameSpan.title = names;
+      const file = files[0];
       dom.fileThumb.textContent = '';
       if (file.type.startsWith('image/')) {
         const reader = new FileReader();
         reader.onload = (e) => {
-          if (state.selectedFile !== file) return;
+          if (state.selectedFiles !== files) return;
           const img = document.createElement('img');
           img.src = e.target.result;
           img.style.maxWidth = '30px'; img.style.maxHeight = '30px'; img.style.borderRadius = '4px';

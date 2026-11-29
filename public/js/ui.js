@@ -239,7 +239,7 @@ export function cancelReply() {
 }
 
 export function cancelFile() {
-  state.selectedFile = null;
+  state.selectedFiles = [];
   dom.fileUpload.value = '';
   dom.filePreview.style.display = 'none';
   if (dom.fileThumb) dom.fileThumb.innerHTML = '';

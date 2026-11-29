@@ -10,7 +10,7 @@ export const state = {
   typingTimer: null,
   pushSubscriptionAttempted: false,
   replyToMessage: null,
-  selectedFile: null,
+  selectedFiles: [],
   isEditing: false,
   editingMessageId: null,
   lastSeenTimer: null,
